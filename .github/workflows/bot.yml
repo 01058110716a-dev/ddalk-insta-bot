@@ -1,0 +1,67 @@
+name: 딸깍넷 인스타 자동화
+
+on:
+  schedule:
+    - cron: "0 10 * * *"      # 매일 한국시간 저녁 7시: 카드뉴스 업로드
+    - cron: "*/15 * * * *"    # 15분마다: '정보' 댓글 확인 후 DM
+    - cron: "0 3 1,15 * *"    # 매달 1일·15일: 토큰 연장
+  workflow_dispatch:          # 수동 실행 버튼
+    inputs:
+      task:
+        description: "실행할 작업 (publish / dm / refresh)"
+        required: true
+        default: "dm"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: insta-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 할 일 정하기
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "task=${{ github.event.inputs.task }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event.schedule }}" = "0 10 * * *" ]; then
+            echo "task=publish" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event.schedule }}" = "0 3 1,15 * *" ]; then
+            echo "task=refresh" >> $GITHUB_OUTPUT
+          else
+            echo "task=dm" >> $GITHUB_OUTPUT
+          fi
+
+      - name: 실행
+        id: bot
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: python bot.py ${{ steps.pick.outputs.task }}
+
+      - name: 연장된 토큰 저장
+        if: steps.pick.outputs.task == 'refresh'
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          gh secret set IG_TOKEN --repo "${{ github.repository }}" < .new_token
+          rm -f .new_token
+
+      - name: 기록 저장 (state.json)
+        if: steps.pick.outputs.task != 'refresh'
+        run: |
+          git config user.name "ddalk-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add state.json
+          git diff --cached --quiet || git commit -m "봇 기록 업데이트"
+          git push
