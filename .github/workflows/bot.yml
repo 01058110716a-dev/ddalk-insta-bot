@@ -50,7 +50,7 @@ jobs:
         run: python bot.py ${{ steps.pick.outputs.task }}
 
       - name: 연장된 토큰 저장
-        if: steps.pick.outputs.task == 'refresh'
+        if: steps.pick.outputs.task == 'refresh' && hashFiles('.new_token') != ''
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |
