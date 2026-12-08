@@ -21,7 +21,13 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-API = "https://graph.instagram.com/v24.0"
+def api_base():
+    """토큰 종류에 맞는 주소를 고름.
+    IG로 시작하는 토큰(인스타 로그인) → graph.instagram.com
+    그 밖의 토큰(비즈니스·시스템 사용자 토큰, 통합 로그인) → graph.facebook.com"""
+    tok = os.environ.get("IG_TOKEN", "").strip()
+    host = "graph.instagram.com" if tok.startswith("IG") else "graph.facebook.com"
+    return f"https://{host}/v24.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 QUEUE_FILE = os.path.join(HERE, "queue.json")
 STATE_FILE = os.path.join(HERE, "state.json")
@@ -52,7 +58,7 @@ def env(name):
 def call(method, path, params=None, body=None):
     """Instagram API 호출. 실패하면 메시지를 보여주고 예외를 던짐."""
     params = dict(params or {})
-    url = f"{API}/{path}"
+    url = f"{api_base()}/{path}"
     headers = {"Authorization": f"Bearer {env('IG_TOKEN')}"}
     data = None
     if method == "GET":
@@ -196,6 +202,9 @@ def dm():
 
 # ---------- 3) 토큰 연장 ----------
 def refresh():
+    if not env("IG_TOKEN").startswith("IG"):
+        print("시스템 사용자 토큰은 만료되지 않아서 연장할 필요가 없어요.")
+        return
     url = ("https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token"
            f"&access_token={urllib.parse.quote(env('IG_TOKEN'))}")
     with urllib.request.urlopen(url, timeout=60) as r:
