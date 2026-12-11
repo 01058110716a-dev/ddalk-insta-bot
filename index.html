@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>딸깍넷 인스타 현황</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--ink:#1d2433;--sub:#6b7385;--line:#e6e9f0;--brand:#3b5bfd;--good:#16a34a;--warn:#d97706}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.5}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 60px}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+  header img{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#ddd}
+  h1{font-size:22px;margin:0}
+  .muted{color:var(--sub);font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .kpi .label{font-size:13px;color:var(--sub)}
+  .kpi .num{font-size:30px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+  .bar{height:10px;background:#edf0f7;border-radius:6px;overflow:hidden;margin-top:10px}
+  .bar>i{display:block;height:100%;background:var(--brand);border-radius:6px}
+  h2{font-size:17px;margin:28px 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{color:var(--sub);font-weight:600;font-size:12px}
+  td.n{text-align:right;font-variant-numeric:tabular-nums}
+  th.n{text-align:right}
+  .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#e9ecf3;display:block}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;background:#eef2ff;color:var(--brand);font-weight:600}
+  .tag.done{background:#e8f7ee;color:var(--good)}
+  .tag.wait{background:#fff4e5;color:var(--warn)}
+  a{color:var(--brand);text-decoration:none}
+  .tablebox{overflow-x:auto}
+  .how ol{margin:6px 0 0 18px;padding:0}
+  .err{background:#fff4e5;border-color:#f5d6a8}
+  svg text{font-size:11px;fill:var(--sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img id="pic" alt="">
+    <div>
+      <h1>딸깍넷 인스타 현황 <span id="uname" class="muted"></span></h1>
+      <div class="muted">마지막 업데이트: <span id="updated">불러오는 중…</span> · 매시간 자동으로 새로 고쳐져요</div>
+    </div>
+  </header>
+
+  <div id="msg"></div>
+
+  <div class="grid">
+    <div class="card kpi"><div class="label">팔로워</div><div class="num" id="k-fol">–</div><div class="muted" id="k-fol-d"></div></div>
+    <div class="card kpi"><div class="label">이번 달 좋아요 합계 (목표 500)</div><div class="num" id="k-like">–</div><div class="bar"><i id="k-like-bar" style="width:0"></i></div></div>
+    <div class="card kpi"><div class="label">이번 달 올린 게시물</div><div class="num" id="k-post">–</div><div class="muted" id="k-post-d"></div></div>
+    <div class="card kpi"><div class="label">이번 달 자동 DM 보냄</div><div class="num" id="k-dm">–</div><div class="muted" id="k-dm-d"></div></div>
+  </div>
+
+  <h2>팔로워 변화</h2>
+  <div class="card"><div id="chart" class="muted">기록이 이틀 이상 쌓이면 그래프가 보여요.</div></div>
+
+  <h2>예약된 카드뉴스</h2>
+  <div class="card tablebox">
+    <table><thead><tr><th>올라갈 날</th><th>카드뉴스</th><th>DM 키워드</th><th>상태</th></tr></thead>
+    <tbody id="queue"><tr><td colspan="4" class="muted">불러오는 중…</td></tr></tbody></table>
+  </div>
+
+  <h2>최근 게시물 성적</h2>
+  <div class="card tablebox">
+    <table><thead><tr><th></th><th>게시물</th><th>올린 날</th><th class="n">좋아요</th><th class="n">댓글</th><th></th></tr></thead>
+    <tbody id="posts"><tr><td colspan="6" class="muted">불러오는 중…</td></tr></tbody></table>
+  </div>
+
+  <h2>새 카드뉴스 올리는 법</h2>
+  <div class="card how">
+    <ol>
+      <li>Claude 채팅창에 카드뉴스 사진(JPG)을 끌어다 놓아요.</li>
+      <li>"이번 주 주제: ○○, 월요일부터 하루 하나씩"처럼 한 줄 써요.</li>
+      <li>Claude가 글·DM 문구를 쓰고 예약해요. 매일 저녁 7시에 자동으로 올라가고, 위 표에 나타나요.</li>
+    </ol>
+    <p class="muted" style="margin-bottom:0">봇 실행 기록: <a href="https://github.com/01058110716a-dev/ddalk-insta-bot/actions" target="_blank">GitHub Actions</a></p>
+  </div>
+</div>
+
+<script>
+const RAW = "https://raw.githubusercontent.com/01058110716a-dev/ddalk-insta-bot/main/";
+const fmt = n => (n ?? 0).toLocaleString("ko-KR");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const kst = t => new Date(new Date(t).getTime() + 9*3600e3);
+const ymd = t => kst(t).toISOString().slice(0,10);
+const monthKey = ymd(new Date()).slice(0,7);
+
+async function get(name, fallback){
+  try{ const r = await fetch(RAW + name + "?t=" + Date.now()); if(!r.ok) return fallback; return await r.json(); }
+  catch(e){ return fallback; }
+}
+
+function chart(history){
+  const pts = Object.entries(history || {}).map(([d,v]) => [d, v.followers]);
+  if(pts.length < 2) return;
+  const W = 900, H = 200, P = 34;
+  const ys = pts.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys), span = Math.max(hi - lo, 1);
+  const x = i => P + i * (W - 2*P) / (pts.length - 1);
+  const y = v => H - P - (v - lo) * (H - 2*P) / span;
+  const path = pts.map((p,i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p[1]).toFixed(1)).join(" ");
+  document.getElementById("chart").innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="팔로워 변화">
+      <path d="${path}" fill="none" stroke="#3b5bfd" stroke-width="2.5" stroke-linejoin="round"/>
+      ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[1])}" r="3" fill="#3b5bfd"><title>${p[0]}: ${p[1]}명</title></circle>`).join("")}
+      <text x="${P}" y="${H-8}">${pts[0][0]}</text>
+      <text x="${W-P}" y="${H-8}" text-anchor="end">${pts.at(-1)[0]}</text>
+      <text x="${P-6}" y="${y(hi)+4}" text-anchor="end">${hi}</text>
+      <text x="${P-6}" y="${y(lo)+4}" text-anchor="end">${lo}</text>
+    </svg>`;
+}
+
+(async () => {
+  const [rep, queue, state] = await Promise.all([get("report.json", null), get("queue.json", []), get("state.json", {})]);
+
+  if(!rep){
+    document.getElementById("msg").innerHTML = '<div class="card err" style="margin-bottom:12px">아직 첫 보고서가 없어요. 봇이 한 시간 안에 만들어요.</div>';
+  } else {
+    const a = rep.account || {};
+    document.getElementById("pic").src = a.profile_picture_url || "";
+    document.getElementById("uname").textContent = a.username ? "@" + a.username : "";
+    document.getElementById("updated").textContent = rep.updated ? rep.updated.replace("T"," ").slice(0,16) : "-";
+
+    document.getElementById("k-fol").textContent = fmt(a.followers_count);
+    const hist = Object.entries(rep.history || {});
+    const first = hist.find(([d]) => d.startsWith(monthKey));
+    if(first) {
+      const diff = (a.followers_count||0) - first[1].followers;
+      document.getElementById("k-fol-d").textContent = `이번 달 ${diff >= 0 ? "+" : ""}${diff}명`;
+    }
+
+    const monthPosts = (rep.posts||[]).filter(p => p.time && ymd(p.time).startsWith(monthKey));
+    const likes = monthPosts.reduce((s,p) => s + (p.likes||0), 0);
+    document.getElementById("k-like").textContent = fmt(likes);
+    document.getElementById("k-like-bar").style.width = Math.min(100, likes/500*100) + "%";
+    document.getElementById("k-post").textContent = fmt(monthPosts.length);
+    document.getElementById("k-post-d").textContent = `자동 업로드 ${monthPosts.filter(p=>p.auto).length}개`;
+
+    const dms = (rep.dm_log||[]).filter(d => d.t.startsWith(monthKey)).length;
+    document.getElementById("k-dm").textContent = fmt(dms);
+    document.getElementById("k-dm-d").textContent = `전체 누적 ${fmt(rep.dm_total)}개`;
+
+    chart(rep.history);
+
+    document.getElementById("posts").innerHTML = (rep.posts||[]).slice(0,30).map(p => `
+      <tr>
+        <td>${p.thumb ? `<img class="thumb" src="${esc(p.thumb)}" loading="lazy" alt="">` : '<div class="thumb"></div>'}</td>
+        <td>${esc(p.title) || '<span class="muted">(글 없음)</span>'} ${p.auto ? '<span class="tag">자동</span>' : ''}</td>
+        <td class="muted">${p.time ? ymd(p.time) : ""}</td>
+        <td class="n">${fmt(p.likes)}</td>
+        <td class="n">${fmt(p.comments)}</td>
+        <td>${p.link ? `<a href="${esc(p.link)}" target="_blank">보기</a>` : ""}</td>
+      </tr>`).join("") || '<tr><td colspan="6" class="muted">게시물이 없어요.</td></tr>';
+  }
+
+  const done = new Set(state.published || []);
+  const rows = (queue||[]).slice().sort((x,y)=>(x.date||"").localeCompare(y.date||""));
+  document.getElementById("queue").innerHTML = rows.map(q => `
+    <tr>
+      <td>${esc(q.date || "가장 빨리")}</td>
+      <td>${esc(q.title || q.id)}</td>
+      <td>${esc(q.keyword || "정보")}</td>
+      <td>${done.has(q.id) ? '<span class="tag done">올라감</span>' : '<span class="tag wait">대기 중</span>'}</td>
+    </tr>`).join("") || '<tr><td colspan="4" class="muted">예약된 카드뉴스가 없어요. Claude에게 주제와 사진을 주세요.</td></tr>';
+})();
+</script>
+</body>
+</html>
