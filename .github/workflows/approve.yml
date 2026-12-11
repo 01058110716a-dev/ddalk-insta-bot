@@ -1,0 +1,50 @@
+name: 카드뉴스 승인 → 예약
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: insta-bot
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    if: github.event.label.name == '승인'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 사진 받아서 예약하기
+        id: run
+        env:
+          RESULT_FILE: result.txt
+        run: |
+          pip install -q pillow
+          python approve.py
+
+      - name: 저장
+        run: |
+          git config user.name "ddalk-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add images queue.json
+          git diff --cached --quiet || git commit -m "카드뉴스 예약: #${{ github.event.issue.number }}"
+          git pull --rebase -q || true
+          git push
+
+      - name: 결과 알려주기
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f result.txt ] || echo "❌ 처리 중 문제가 생겼어요. Actions 기록을 확인해 주세요." > result.txt
+          gh issue comment ${{ github.event.issue.number }} --repo "${{ github.repository }}" --body-file result.txt
+          if grep -q "✅" result.txt; then gh issue close ${{ github.event.issue.number }} --repo "${{ github.repository }}"; fi
