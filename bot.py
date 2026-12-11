@@ -5,6 +5,7 @@
   publish : queue.json 에서 오늘 올릴 카드뉴스 1개를 인스타에 올림
   dm      : 최근 게시물 댓글을 확인해서, 키워드(예: '정보')를 단 사람에게 정보 DM 1회 발송
   refresh : 액세스 토큰 유효기간 연장 (60일짜리 토큰을 다시 60일로)
+  report  : 팔로워·좋아요·댓글 숫자를 모아 report.json 에 저장 (현황 사이트에서 보여줌)
 
 필요한 환경변수 (GitHub Secrets 에 넣음)
   IG_TOKEN   : 인스타 액세스 토큰
@@ -32,6 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 QUEUE_FILE = os.path.join(HERE, "queue.json")
 STATE_FILE = os.path.join(HERE, "state.json")
 CONFIG_FILE = os.path.join(HERE, "config.json")
+REPORT_FILE = os.path.join(HERE, "report.json")
 KST = timezone(timedelta(hours=9))
 
 
@@ -189,6 +191,10 @@ def dm():
                     "message": {"text": text},
                 })
                 sent += 1
+                state.setdefault("dm_log", []).append(
+                    {"t": datetime.now(KST).isoformat(timespec="minutes"),
+                     "post": info.get("id", m["id"])})
+                state["dm_log"] = state["dm_log"][-1000:]
                 print(f"DM 보냄: @{c.get('username')} (게시물 {info.get('id', m['id'])})")
             except RuntimeError as e:
                 print(f"DM 실패: @{c.get('username')} → {e}")
@@ -200,7 +206,43 @@ def dm():
     print(f"이번에 보낸 DM: {sent}개")
 
 
-# ---------- 3) 토큰 연장 ----------
+# ---------- 3) 현황 보고서 ----------
+def report():
+    """사이트에서 볼 숫자를 모음. 댓글 단 사람 아이디 같은 개인정보는 저장하지 않음."""
+    uid = env("IG_USER_ID")
+    old = load(REPORT_FILE, {})
+    state = load(STATE_FILE, {"published": [], "posts": {}, "replied": [], "dm_log": []})
+    acc = call("GET", uid, {"fields": "username,followers_count,follows_count,media_count,profile_picture_url"})
+    media = call("GET", f"{uid}/media", {
+        "fields": "id,caption,timestamp,like_count,comments_count,permalink,media_type,media_url,thumbnail_url",
+        "limit": 50}).get("data", [])
+    posts = []
+    for m in media:
+        cap = (m.get("caption") or "").strip().split("\n")[0][:80]
+        posts.append({
+            "id": m["id"], "time": m.get("timestamp"), "title": cap,
+            "likes": m.get("like_count", 0), "comments": m.get("comments_count", 0),
+            "link": m.get("permalink"), "thumb": m.get("thumbnail_url") or m.get("media_url"),
+            "auto": m["id"] in state.get("posts", {}),
+        })
+    today = datetime.now(KST).date().isoformat()
+    history = old.get("history", {})
+    history[today] = {"followers": acc.get("followers_count", 0),
+                      "likes": sum(p["likes"] for p in posts)}
+    history = dict(sorted(history.items())[-180:])
+    save(REPORT_FILE, {
+        "updated": datetime.now(KST).isoformat(timespec="minutes"),
+        "account": {k: acc.get(k) for k in
+                    ("username", "followers_count", "follows_count", "media_count", "profile_picture_url")},
+        "posts": posts,
+        "history": history,
+        "dm_log": state.get("dm_log", [])[-300:],
+        "dm_total": len(state.get("dm_log", [])),
+    })
+    print(f"보고서 저장: 팔로워 {acc.get('followers_count')}명, 게시물 {len(posts)}개")
+
+
+# ---------- 4) 토큰 연장 ----------
 def refresh():
     if not env("IG_TOKEN").startswith("IG"):
         print("시스템 사용자 토큰은 만료되지 않아서 연장할 필요가 없어요.")
@@ -220,5 +262,5 @@ def refresh():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    {"publish": publish, "dm": dm, "refresh": refresh}.get(
-        cmd, lambda: sys.exit("사용법: python bot.py [publish|dm|refresh]"))()
+    {"publish": publish, "dm": dm, "refresh": refresh, "report": report}.get(
+        cmd, lambda: sys.exit("사용법: python bot.py [publish|dm|refresh|report]"))()
