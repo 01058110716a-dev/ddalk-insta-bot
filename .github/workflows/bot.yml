@@ -5,10 +5,11 @@ on:
     - cron: "0 10 * * *"      # 매일 한국시간 저녁 7시: 카드뉴스 업로드
     - cron: "*/15 * * * *"    # 15분마다: '정보' 댓글 확인 후 DM
     - cron: "0 3 1,15 * *"    # 매달 1일·15일: 토큰 연장
+    - cron: "40 * * * *"      # 매시 40분: 현황 사이트용 숫자 업데이트
   workflow_dispatch:          # 수동 실행 버튼
     inputs:
       task:
-        description: "실행할 작업 (publish / dm / refresh)"
+        description: "실행할 작업 (publish / dm / refresh / report)"
         required: true
         default: "dm"
 
@@ -36,6 +37,8 @@ jobs:
             echo "task=${{ github.event.inputs.task }}" >> $GITHUB_OUTPUT
           elif [ "${{ github.event.schedule }}" = "0 10 * * *" ]; then
             echo "task=publish" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event.schedule }}" = "40 * * * *" ]; then
+            echo "task=report" >> $GITHUB_OUTPUT
           elif [ "${{ github.event.schedule }}" = "0 3 1,15 * *" ]; then
             echo "task=refresh" >> $GITHUB_OUTPUT
           else
@@ -47,7 +50,9 @@ jobs:
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
-        run: python bot.py ${{ steps.pick.outputs.task }}
+        run: |
+          python bot.py ${{ steps.pick.outputs.task }}
+          if [ "${{ steps.pick.outputs.task }}" = "publish" ]; then python bot.py report || true; fi
 
       - name: 연장된 토큰 저장
         if: steps.pick.outputs.task == 'refresh' && hashFiles('.new_token') != ''
@@ -57,11 +62,12 @@ jobs:
           gh secret set IG_TOKEN --repo "${{ github.repository }}" < .new_token
           rm -f .new_token
 
-      - name: 기록 저장 (state.json)
+      - name: 기록 저장 (state.json, report.json)
         if: steps.pick.outputs.task != 'refresh'
         run: |
           git config user.name "ddalk-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add state.json
+          git add state.json report.json 2>/dev/null || git add state.json
           git diff --cached --quiet || git commit -m "봇 기록 업데이트"
+          git pull --rebase -q || true
           git push
