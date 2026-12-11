@@ -113,7 +113,8 @@ def publish():
     today = datetime.now(KST).date().isoformat()
     # 날짜가 오늘이거나 지난 것 중, 아직 안 올린 첫 번째
     item = next((q for q in queue
-                 if q["id"] not in done and q.get("date", today) <= today), None)
+                 if q["id"] not in done and q.get("caption")
+                 and q.get("date", today) <= today), None)
     if not item:
         print("오늘 올릴 카드뉴스가 없어요.")
         return
