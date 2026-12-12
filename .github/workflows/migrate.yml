@@ -32,7 +32,7 @@ jobs:
             "config": json.load(open("config.json")),
           }
           req = urllib.request.Request(os.environ["SITE"].rstrip("/") + "/migrate", data=json.dumps(body).encode(),
-                                       headers={"Content-Type": "application/json"}, method="POST")
+                                       headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0 ddalk-migrate"}, method="POST")
           try:
               print(urllib.request.urlopen(req, timeout=60).read().decode())
           except urllib.error.HTTPError as e:
