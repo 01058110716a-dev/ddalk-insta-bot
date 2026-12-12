@@ -1,0 +1,40 @@
+name: 새 봇으로 이사하기 (한 번만)
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "새 사이트 주소 (예: https://ddalk-insta.OOO.workers.dev)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 토큰과 기록 보내기
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          SITE: ${{ github.event.inputs.site }}
+        run: |
+          case "$SITE" in https://*.workers.dev|https://*.workers.dev/) ;; *) echo "사이트 주소는 https://...workers.dev 여야 해요"; exit 1;; esac
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          body = {
+            "ig_token": os.environ.get("IG_TOKEN", "").strip(),
+            "ig_user_id": os.environ.get("IG_USER_ID", "").strip(),
+            "state": json.load(open("state.json")),
+            "report": json.load(open("report.json")),
+            "config": json.load(open("config.json")),
+          }
+          req = urllib.request.Request(os.environ["SITE"].rstrip("/") + "/migrate", data=json.dumps(body).encode(),
+                                       headers={"Content-Type": "application/json"}, method="POST")
+          try:
+              print(urllib.request.urlopen(req, timeout=60).read().decode())
+          except urllib.error.HTTPError as e:
+              print("실패:", e.code, e.read().decode()); raise SystemExit(1)
+          PY
