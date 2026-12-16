@@ -72,6 +72,12 @@
     <tbody id="queue"><tr><td colspan="4" class="muted">불러오는 중…</td></tr></tbody></table>
   </div>
 
+  <h2>승인 대기 <span class="muted" id="pend-n"></span></h2>
+  <div class="card tablebox">
+    <table><thead><tr><th></th><th>카드뉴스</th><th>등록한 사람</th><th>AI 글</th><th></th></tr></thead>
+    <tbody id="pending"><tr><td colspan="5" class="muted">불러오는 중…</td></tr></tbody></table>
+  </div>
+
   <h2>최근 게시물 성적</h2>
   <div class="card tablebox">
     <table><thead><tr><th></th><th>게시물</th><th>올린 날</th><th class="n">좋아요</th><th class="n">댓글</th><th></th></tr></thead>
@@ -81,9 +87,9 @@
   <h2>새 카드뉴스 올리는 법</h2>
   <div class="card how">
     <ol>
-      <li>위의 <b>+ 카드뉴스 등록하기</b>를 눌러요. (처음 한 번 무료 GitHub 계정으로 로그인)</li>
-      <li>날짜·사진·게시물 글·DM 문구를 넣고 <b>Create</b>를 눌러요. PNG도 괜찮아요.</li>
-      <li>담당자가 <b>승인</b> 라벨을 붙이면 자동으로 예약되고, 그 날 저녁 7시에 올라가요.</li>
+      <li><b>+ 카드뉴스 등록하기</b>를 눌러 날짜와 사진(JPG·PNG·PDF)만 넣고 <b>Create</b>. 글은 비워둬요.</li>
+      <li>1~2분 뒤 AI가 게시물 글과 DM 문구를 써서 채워요. 위 <b>승인 대기</b>에 나타나요.</li>
+      <li>담당자가 확인하고 <b>승인</b> 라벨을 붙이면 예약되고, 그 날 저녁 7시에 인스타에 올라가요.</li>
     </ol>
     <p class="muted" style="margin-bottom:0">봇 실행 기록: <a href="https://github.com/01058110716a-dev/ddalk-insta-bot/actions" target="_blank">GitHub Actions</a></p>
   </div>
@@ -164,6 +170,28 @@ function chart(history){
       </tr>`).join("") || '<tr><td colspan="6" class="muted">게시물이 없어요.</td></tr>';
   }
 
+  try {
+    const lab = encodeURIComponent("카드뉴스 요청");
+    const r = await fetch(`https://api.github.com/repos/01058110716a-dev/ddalk-insta-bot/issues?state=open&labels=${lab}&per_page=30`);
+    const list = r.ok ? await r.json() : [];
+    document.getElementById("pend-n").textContent = list.length ? list.length + "건" : "";
+    document.getElementById("pending").innerHTML = list.map(i => {
+      const b = i.body || "";
+      const img = (b.match(/src="(https:[^"]+)"/) || b.match(/\]\((https:[^)]+)\)/) || [])[1];
+      const cap = (b.split(/^###\s+게시물 글\s*$/m)[1] || "").split(/^###\s/m)[0].trim();
+      const has = cap && cap !== "_No response_";
+      return `<tr>
+        <td>${img ? `<img class="thumb" src="${esc(img)}" alt="">` : '<div class="thumb"></div>'}</td>
+        <td>${esc(i.title.replace(/^\[카드뉴스\]\s*/, ""))}<div class="muted">${has ? esc(cap.split("\n")[0].slice(0,60)) : ""}</div></td>
+        <td class="muted">${esc(i.user && i.user.login)}</td>
+        <td>${has ? '<span class="tag done">작성됨</span>' : '<span class="tag wait">쓰는 중</span>'}</td>
+        <td><a href="${esc(i.html_url)}" target="_blank">확인·승인</a></td>
+      </tr>`;
+    }).join("") || '<tr><td colspan="5" class="muted">승인 기다리는 카드뉴스가 없어요.</td></tr>';
+  } catch(e) {
+    document.getElementById("pending").innerHTML = '<tr><td colspan="5" class="muted">목록을 못 불러왔어요. 잠시 뒤 새로고침 해주세요.</td></tr>';
+  }
+
   const done = new Set(state.published || []);
   const rows = (queue||[]).slice().sort((x,y)=>(x.date||"").localeCompare(y.date||""));
   document.getElementById("queue").innerHTML = rows.map(q => `
@@ -172,7 +200,7 @@ function chart(history){
       <td>${esc(q.title || q.id)}</td>
       <td>${esc(q.keyword || "정보")}</td>
       <td>${done.has(q.id) ? '<span class="tag done">올라감</span>' : (q.caption ? '<span class="tag wait">대기 중</span>' : '<span class="tag wait">글 작성 필요</span>')}</td>
-    </tr>`).join("") || '<tr><td colspan="4" class="muted">예약된 카드뉴스가 없어요. Claude에게 주제와 사진을 주세요.</td></tr>';
+    </tr>`).join("") || '<tr><td colspan="4" class="muted">예약된 카드뉴스가 없어요. 위 버튼으로 등록해 주세요.</td></tr>';
 })();
 </script>
 </body>
