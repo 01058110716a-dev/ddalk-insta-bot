@@ -1,13 +1,13 @@
 name: 카드뉴스 등록하기
-description: 인스타에 올릴 카드뉴스를 등록해요. 포브로님이 '승인'을 붙이면 자동으로 예약돼요.
+description: 사진이나 PDF만 넣으면 AI가 게시물 글과 DM을 써요. '승인'을 붙이면 자동으로 예약돼요.
 title: "[카드뉴스] "
 labels: ["카드뉴스 요청"]
 body:
   - type: markdown
     attributes:
       value: |
-        **사진은 아래 '사진' 칸에 끌어다 놓으세요.** (2~20장, 올린 순서대로 넘어가요. PNG도 괜찮아요)
-        빈칸은 그대로 두셔도 돼요.
+        **사진은 아래 '사진' 칸에 끌어다 놓으세요.** (2~20장, 올린 순서대로 넘어가요. PNG·PDF도 괜찮아요)
+        **글은 비워두세요.** 등록하면 1~2분 안에 AI가 게시물 글과 DM 문구를 써서 채워 넣어요.
   - type: input
     id: date
     attributes:
@@ -18,14 +18,14 @@ body:
     id: images
     attributes:
       label: 사진
-      description: 카드뉴스 사진을 여기에 끌어다 놓으세요. 첫 장이 표지예요.
+      description: 카드뉴스 사진(JPG·PNG)이나 PDF를 여기에 끌어다 놓으세요. 첫 장이 표지예요.
     validations:
       required: true
   - type: textarea
     id: caption
     attributes:
       label: 게시물 글
-      description: 비워두면 포브로님이 나중에 채워요.
+      description: 비워두면 AI가 써요.
   - type: input
     id: keyword
     attributes:
@@ -36,4 +36,4 @@ body:
     id: dm
     attributes:
       label: DM으로 보낼 내용
-      description: 비워두면 기본 안내 문구가 가요.
+      description: 비워두면 AI가 써요.
