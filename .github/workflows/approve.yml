@@ -28,7 +28,7 @@ jobs:
         env:
           RESULT_FILE: result.txt
         run: |
-          pip install -q pillow
+          pip install -q pillow pymupdf
           python approve.py
 
       - name: 저장
