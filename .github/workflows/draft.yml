@@ -1,0 +1,44 @@
+name: 카드뉴스 AI 글쓰기
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: read
+  issues: write
+  models: read
+
+jobs:
+  draft:
+    if: >
+      (github.event.action == 'opened' && contains(github.event.issue.labels.*.name, '카드뉴스 요청')) ||
+      (github.event.action == 'labeled' && github.event.label.name == '다시 쓰기')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: AI가 글 쓰기
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RESULT_FILE: result.txt
+          FORCE: ${{ github.event.action == 'labeled' && '1' || '0' }}
+        run: |
+          pip install -q pillow pymupdf
+          python draft.py
+
+      - name: 등록 내용에 넣고 알려주기
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=${{ github.event.issue.number }}
+          R="${{ github.repository }}"
+          if [ -f new_body.md ]; then gh issue edit $N --repo "$R" --body-file new_body.md; fi
+          if [ "${{ github.event.action }}" = "labeled" ]; then gh issue edit $N --repo "$R" --remove-label "다시 쓰기" || true; fi
+          [ -f result.txt ] || echo "❌ AI 글쓰기 중 문제가 생겼어요. Actions 기록을 확인해 주세요." > result.txt
+          if [ -s result.txt ]; then gh issue comment $N --repo "$R" --body-file result.txt; fi
